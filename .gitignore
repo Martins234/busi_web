@@ -1,0 +1,41 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual and Conda environments
+.venv/
+venv/
+env/
+ENV/
+.conda/
+
+# Streamlit local secrets and config overrides
+.streamlit/secrets.toml
+
+# Environment variables
+.env
+.env.*
+
+# Jupyter Notebooks and checkpoints
+.ipynb_checkpoints/
+*.ipynb
+
+# Local outputs, logs, and temporary files
+*.csv
+*.txt
+!requirements.txt
+*.log
+tmp/
+temp/
+
+# IDEs and editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
