@@ -82,7 +82,16 @@ def load_classifier():
             f"Keras model not found:\n{CLASSIFIER_MODEL_PATH}"
         )
 
-    model = tf.keras.models.load_model(CLASSIFIER_MODEL_PATH)
+    class CompatibleDepthwiseConv2D(tf.keras.layers.DepthwiseConv2D):
+        def __init__(self, *args, **kwargs):
+            kwargs.pop("groups", None)
+            super().__init__(*args, **kwargs)
+
+    model = tf.keras.models.load_model(
+        CLASSIFIER_MODEL_PATH,
+        custom_objects={"DepthwiseConv2D": CompatibleDepthwiseConv2D},
+        compile=False,
+    )
     return model
 
 
