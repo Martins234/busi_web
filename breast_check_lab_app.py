@@ -11,23 +11,6 @@ import matplotlib
 
 
 # ============================================================
-# MODEL CONFIGURATION
-# ============================================================
-
-#CLASSIFIER_MODEL_PATH = (
-    #r"C:\Users\DR. MARTINS\Desktop\busi_web"
-    #r"\Breast_Check_EfficientNetV2B0"
-    #r"\breast_check_efficientnetv2b0_best.h5"
-#)
-
-#CLASS_NAMES_PATH = (
-    #r"C:\Users\DR. MARTINS\Desktop\busi_web"
-    #r"\Breast_Check_EfficientNetV2B0"
-    #r"\class_names.json"
-#)
-
-
-# ============================================================
 # Streamlit cloud deployment directory
 # ============================================================
 
@@ -75,42 +58,15 @@ st.set_page_config(
 # MODEL LOADING
 # ============================================================
 
-@st.cache_resource
+@st.cache_resource(show_spinner="Loading EfficientNetV2B0 Keras model...")
 def load_classifier():
-    """
-    Load the complete BUSI EfficientNetV2B0 model.
-    The checkpoint is a complete Keras model, not weights-only.
-    """
-    if not CLASSIFIER_MODEL_PATH.exists():
+    if not os.path.isfile(CLASSIFIER_MODEL_PATH):
         raise FileNotFoundError(
-            f"Classifier model not found: {CLASSIFIER_MODEL_PATH}"
+            f"Keras model not found:\n{CLASSIFIER_MODEL_PATH}"
         )
 
-    try:
-        model = tf.keras.models.load_model(
-            str(CLASSIFIER_MODEL_PATH),
-            compile=False
-        )
-
-        # Validate the loaded model's input and output dimensions.
-        if tuple(model.input_shape[1:]) != (224, 224, 3):
-            raise ValueError(
-                f"Unexpected model input shape: {model.input_shape}"
-            )
-
-        if model.output_shape[-1] != 3:
-            raise ValueError(
-                f"Expected 3 output classes, got {model.output_shape}"
-            )
-
-        return model
-
-    except Exception as exc:
-        raise RuntimeError(
-            "Unable to load the complete BUSI EfficientNetV2B0 model. "
-            f"Original error: {exc}"
-        ) from exc
-
+    model = tf.keras.models.load_model(CLASSIFIER_MODEL_PATH)
+    return model
 
 
 # ============================================================
@@ -593,65 +549,21 @@ def superimpose_gradcam(
 # CLASSIFICATION
 # ============================================================
 
-
 def classify_image(image, model):
-    image_array = preprocess_image(image)
+    input_tensor = preprocess_image(image)
+    preds = model.predict(input_tensor)
+    output = preds.reshape(-1).astype(np.float32)
 
-    predictions = model.predict(
-        image_array,
-        verbose=0
-    )
-
-    probabilities = np.asarray(
-        predictions[0],
-        dtype=np.float64
-    )
-
-    if probabilities.shape != (3,):
-        raise ValueError(
-            f"Expected 3 class probabilities, "
-            f"received shape {probabilities.shape}"
-        )
-
-    if not np.all(np.isfinite(probabilities)):
-        raise ValueError(
-            "The model returned NaN or infinite predictions. "
-            "Check the model and input image."
-        )
-
-    if np.any(probabilities < 0) or np.any(probabilities > 1):
-        raise ValueError(
-            "Model output is outside the expected probability range."
-        )
-
-    if not np.isclose(probabilities.sum(), 1.0, atol=1e-3):
-        raise ValueError(
-            f"Invalid softmax probability distribution: "
-            f"sum={probabilities.sum():.6f}"
-        )
+    if not (np.all(output >= 0) and np.all(output <= 1) and np.isclose(np.sum(output), 1.0, atol=0.02)):
+        exp_values = np.exp(output - np.max(output))
+        probabilities = exp_values / np.sum(exp_values)
+    else:
+        probabilities = output
 
     return probabilities
 
 
-
-
 def get_prediction(probabilities, class_names, threshold):
-
-    probabilities = np.asarray(
-        probabilities, dtype=np.float32
-    )
-
-    if not np.all(np.isfinite(probabilities)):
-        raise ValueError(
-            "Prediction contains NaN or infinite values. "
-            "Classification cannot continue."
-        )
-
-    if len(probabilities) != len(class_names):
-        raise ValueError(
-            "Prediction dimensions do not match class names."
-        )
-
     predicted_index = int(np.argmax(probabilities))
     predicted_class = class_names[predicted_index]
     confidence = float(probabilities[predicted_index])
@@ -667,10 +579,6 @@ def get_prediction(probabilities, class_names, threshold):
         "confidence": confidence,
         "status": status
     }
-
-
-
-
 
 
 def display_classification_status(predicted_class):
