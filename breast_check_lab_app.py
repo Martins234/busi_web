@@ -595,10 +595,17 @@ def superimpose_gradcam(
 
 def classify_image(image, model):
     input_tensor = preprocess_image(image)
-    preds = model.predict(input_tensor)
-    output = preds.reshape(-1).astype(np.float32)
+    preds = model.predict(input_tensor, verbose=0)
+    output = np.asarray(preds, dtype=np.float32).reshape(-1)
 
-    if not (np.all(output >= 0) and np.all(output <= 1) and np.isclose(np.sum(output), 1.0, atol=0.02)):
+    if not np.all(np.isfinite(output)):
+        raise ValueError(f"Model produced non-finite values: {output}")
+
+    if not (
+        np.all(output >= 0.0)
+        and np.all(output <= 1.0)
+        and np.isclose(np.sum(output), 1.0, atol=0.02)
+    ):
         exp_values = np.exp(output - np.max(output))
         probabilities = exp_values / np.sum(exp_values)
     else:
