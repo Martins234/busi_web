@@ -74,44 +74,40 @@ st.set_page_config(
 # ============================================================
 # MODEL LOADING
 # ============================================================
-
-@st.cache_resource(show_spinner="Loading EfficientNetV2B0 Keras model...")
+@st.cache_resource(show_spinner="Loading trained breast classification model...")
 def load_classifier():
-    if not os.path.isfile(CLASSIFIER_MODEL_PATH):
+
+    if not CLASSIFIER_MODEL_PATH.exists():
         raise FileNotFoundError(
-            f"Keras model not found:\n{CLASSIFIER_MODEL_PATH}"
+            f"Model not found: {CLASSIFIER_MODEL_PATH}"
         )
 
-    inputs = tf.keras.Input(shape=(IMAGE_SIZE, IMAGE_SIZE, 3))
-    x = inputs
+    # First attempt: load the complete saved model
+    try:
+        model = tf.keras.models.load_model(
+            str(CLASSIFIER_MODEL_PATH),
+            compile=False
+        )
 
-    # Note: During inference, augmentation layers are inactive anyway.
-    # Include an EfficientNetV2B0 backbone matching your training setup:
-    backbone = tf.keras.applications.EfficientNetV2B0(
-        include_top=False,
-        weights=None,
-        input_shape=(IMAGE_SIZE, IMAGE_SIZE, 3),
-        name="efficientnetv2-b0",
-    )
+        st.success("Complete trained model loaded successfully.")
 
-    # If your trained model had a Sequential/Functional wrapper named "efficientnetv2-b0"
-    # or "data_augmentation", adjust layer names if needed:
-    x = backbone(x, training=False)
-    x = tf.keras.layers.GlobalAveragePooling2D(name="global_average_pooling2d")(x)
-    x = tf.keras.layers.BatchNormalization(name="batch_normalization")(x)
-    x = tf.keras.layers.Dropout(0.2, name="dropout")(x)
-    x = tf.keras.layers.Dense(128, activation="relu", name="dense")(x)
-    x = tf.keras.layers.Dropout(0.2, name="dropout_1")(x)
-    outputs = tf.keras.layers.Dense(
-        NUM_CLASSES,
-        activation="softmax",
-        name="class_probabilities",
-    )(x)
+        print("Model input shape:", model.input_shape)
+        print("Model output shape:", model.output_shape)
+        model.summary()
 
-    model = tf.keras.Model(inputs=inputs, outputs=outputs)
-    model.load_weights(str(CLASSIFIER_MODEL_PATH))
-               
-    return model
+        return model
+
+    except Exception as full_model_error:
+
+        print("Complete model loading failed:")
+        print(full_model_error)
+
+        raise RuntimeError(
+            "The H5 file could not be loaded as a complete model. "
+            "It may contain weights only. The original training "
+            "architecture is required to reconstruct it correctly."
+        )
+
 
 
 # ============================================================
