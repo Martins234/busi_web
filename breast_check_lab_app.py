@@ -596,20 +596,69 @@ def superimpose_gradcam(
 
 def classify_image(image, model):
     input_tensor = preprocess_image(image)
-    preds = model.predict(input_tensor)
-    output = preds.reshape(-1).astype(np.float32)
 
-    if not (np.all(output >= 0) and np.all(output <= 1) and np.isclose(np.sum(output), 1.0, atol=0.02)):
-        exp_values = np.exp(output - np.max(output))
-        probabilities = exp_values / np.sum(exp_values)
-    else:
-        probabilities = output
+    # Check input image for invalid numerical values
+    if not np.all(np.isfinite(input_tensor)):
+        raise ValueError(
+            "Preprocessed image contains NaN or infinite values."
+        )
 
-    return probabilities
+    # Run model prediction
+    preds = model.predict(input_tensor, verbose=0)
+
+    output = np.asarray(preds, dtype=np.float32).reshape(-1)
+
+    # Check model output
+    if output.size != NUM_CLASSES:
+        raise ValueError(
+            f"Expected {NUM_CLASSES} predictions, "
+            f"but received {output.size}."
+        )
+
+    if not np.all(np.isfinite(output)):
+        raise ValueError(
+            "The model returned NaN or infinite predictions. "
+            "Check the trained weights, model architecture "
+            "and image preprocessing."
+        )
+
+    # The model already has a softmax output layer.
+    # Therefore, its predictions should be valid probabilities.
+    if np.any(output < 0) or np.any(output > 1):
+        raise ValueError(
+            f"Invalid probability values returned by model: {output}"
+        )
+
+    probability_sum = np.sum(output)
+
+    if not np.isclose(probability_sum, 1.0, atol=0.02):
+        raise ValueError(
+            f"Model probabilities do not sum to 1. "
+            f"Received sum = {probability_sum:.6f}. "
+            "Check the model architecture and loaded weights."
+        )
+
+    return output
 
 
 
 def get_prediction(probabilities, class_names, threshold):
+
+    probabilities = np.asarray(
+        probabilities, dtype=np.float32
+    )
+
+    if not np.all(np.isfinite(probabilities)):
+        raise ValueError(
+            "Prediction contains NaN or infinite values. "
+            "Classification cannot continue."
+        )
+
+    if len(probabilities) != len(class_names):
+        raise ValueError(
+            "Prediction dimensions do not match class names."
+        )
+
     predicted_index = int(np.argmax(probabilities))
     predicted_class = class_names[predicted_index]
     confidence = float(probabilities[predicted_index])
@@ -625,6 +674,10 @@ def get_prediction(probabilities, class_names, threshold):
         "confidence": confidence,
         "status": status
     }
+
+
+
+
 
 
 def display_classification_status(predicted_class):
