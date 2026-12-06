@@ -75,43 +75,91 @@ st.set_page_config(
 # MODEL LOADING
 # ============================================================
 
+
 @st.cache_resource(show_spinner="Loading EfficientNetV2B0 Keras model...")
 def load_classifier():
+
     if not os.path.isfile(CLASSIFIER_MODEL_PATH):
         raise FileNotFoundError(
-            f"Keras model not found:\n{CLASSIFIER_MODEL_PATH}"
+            f"Keras model not found: {CLASSIFIER_MODEL_PATH}"
         )
 
-    inputs = tf.keras.Input(shape=(IMAGE_SIZE, IMAGE_SIZE, 3))
-    x = inputs
+    inputs = tf.keras.Input(
+        shape=(IMAGE_SIZE, IMAGE_SIZE, 3)
+    )
 
-    # Note: During inference, augmentation layers are inactive anyway.
-    # Include an EfficientNetV2B0 backbone matching your training setup:
     backbone = tf.keras.applications.EfficientNetV2B0(
         include_top=False,
         weights=None,
         input_shape=(IMAGE_SIZE, IMAGE_SIZE, 3),
-        name="efficientnetv2-b0",
+        name="efficientnetv2-b0"
     )
 
-    # If your trained model had a Sequential/Functional wrapper named "efficientnetv2-b0"
-    # or "data_augmentation", adjust layer names if needed:
-    x = backbone(x, training=False)
-    x = tf.keras.layers.GlobalAveragePooling2D(name="global_average_pooling2d")(x)
-    x = tf.keras.layers.BatchNormalization(name="batch_normalization")(x)
+    x = backbone(inputs, training=False)
+
+    x = tf.keras.layers.GlobalAveragePooling2D(
+        name="global_average_pooling2d"
+    )(x)
+
+    x = tf.keras.layers.BatchNormalization(
+        name="batch_normalization"
+    )(x)
+
     x = tf.keras.layers.Dropout(0.2, name="dropout")(x)
-    x = tf.keras.layers.Dense(128, activation="relu", name="dense")(x)
-    x = tf.keras.layers.Dropout(0.2, name="dropout_1")(x)
+
+    x = tf.keras.layers.Dense(
+        128,
+        activation="relu",
+        name="dense"
+    )(x)
+
+    x = tf.keras.layers.Dropout(
+        0.2,
+        name="dropout_1"
+    )(x)
+
     outputs = tf.keras.layers.Dense(
         NUM_CLASSES,
         activation="softmax",
-        name="class_probabilities",
+        name="class_probabilities"
     )(x)
 
-    model = tf.keras.Model(inputs=inputs, outputs=outputs)
-    model.load_weights(str(CLASSIFIER_MODEL_PATH), skip_mismatch=True)
-               
+    model = tf.keras.Model(
+        inputs=inputs,
+        outputs=outputs
+    )
+
+    # Load weights without silently skipping mismatched layers
+    model.load_weights(str(CLASSIFIER_MODEL_PATH))
+
+    # Test model using a dummy image
+    test_input = np.zeros(
+        (1, IMAGE_SIZE, IMAGE_SIZE, 3),
+        dtype=np.float32
+    )
+
+    test_output = model.predict(
+        test_input,
+        verbose=0
+    )
+
+    if not np.all(np.isfinite(test_output)):
+        raise ValueError(
+            "Model validation failed: NaN or Inf detected."
+        )
+
+    if not np.allclose(
+        np.sum(test_output, axis=1),
+        1.0,
+        atol=0.02
+    ):
+        raise ValueError(
+            "Model validation failed: output is not a valid "
+            "probability distribution."
+        )
+
     return model
+
 
 
 # ============================================================
@@ -595,17 +643,52 @@ def superimpose_gradcam(
 # ============================================================
 
 def classify_image(image, model):
+    """
+    Perform image classification and validate model outputs.
+    Prevent NaN and Inf values from entering the prediction pipeline.
+    """
+
     input_tensor = preprocess_image(image)
-    preds = model.predict(input_tensor)
-    output = preds.reshape(-1).astype(np.float32)
 
-    if not (np.all(output >= 0) and np.all(output <= 1) and np.isclose(np.sum(output), 1.0, atol=0.02)):
-        exp_values = np.exp(output - np.max(output))
-        probabilities = exp_values / np.sum(exp_values)
-    else:
-        probabilities = output
+    # Validate input
+    if not np.all(np.isfinite(input_tensor)):
+        raise ValueError(
+            "Input image contains NaN or infinite values."
+        )
 
-    return probabilities
+    # Model inference
+    preds = model.predict(input_tensor, verbose=0)
+
+    output = np.asarray(preds, dtype=np.float32).reshape(-1)
+
+    # Validate predictions
+    if len(output) != NUM_CLASSES:
+        raise ValueError(
+            f"Expected {NUM_CLASSES} predictions, "
+            f"but received {len(output)}."
+        )
+
+    if not np.all(np.isfinite(output)):
+        raise ValueError(
+            f"Model produced invalid predictions: {output}. "
+            "Check model weights and image preprocessing."
+        )
+
+    # Check probability distribution
+    if np.any(output < 0) or np.any(output > 1):
+        raise ValueError(
+            f"Model output is outside the probability range: {output}"
+        )
+
+    if not np.isclose(np.sum(output), 1.0, atol=0.02):
+        raise ValueError(
+            f"Model outputs do not sum to approximately 1.0: "
+            f"{np.sum(output):.6f}. "
+            "Check the final activation and model architecture."
+        )
+
+    return output
+
 
 
 
