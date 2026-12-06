@@ -610,7 +610,7 @@ def display_probability_table(probabilities, class_names):
 
     st.dataframe(
         display_df,
-        use_container_width=True,
+        use_column_width=True,
         hide_index=True
     )
 
@@ -697,7 +697,7 @@ def process_one_image(
         st.image(
             image,
             caption="Uploaded breast image",
-            use_container_width=True
+            use_column_width=True
         )
 
     
@@ -859,7 +859,7 @@ if uploaded_files:
     else:
         st.write(f"Images queued: **{len(valid_files)}**")
 
-        if st.button("Run classification & Grad-CAM++", type="primary", use_container_width=True):
+        if st.button("Run classification & Grad-CAM++", type="primary", use_column_width=True):
             summaries = []
             progress = st.progress(0)
             status = st.empty()
@@ -914,7 +914,7 @@ if uploaded_files:
             # Display complete batch results
             st.dataframe(
                 summary_df,
-                use_container_width=True,
+                use_column_width=True,
                 hide_index=True
             )
 
@@ -996,7 +996,7 @@ if uploaded_files:
 
                 st.dataframe(
                     distribution_df,
-                    use_container_width=True,
+                    use_column_width=True,
                     hide_index=True
                 )
 
@@ -1019,7 +1019,7 @@ if uploaded_files:
 
                     st.dataframe(
                         failed_results,
-                        use_container_width=True,
+                        use_column_width=True,
                         hide_index=True
                     )
 
@@ -1038,7 +1038,7 @@ if uploaded_files:
                 #data=csv_data,
                 #file_name="breast_check_classification_results.csv",
                 #mime="text/csv",
-                #use_container_width=True
+                #use_column_width=True
             #)
 
             #st.success(
@@ -1067,7 +1067,7 @@ if uploaded_files:
                 data=txt_data,
                 file_name="breast_check_classification_results.txt",
                 mime="text/plain",
-                use_container_width=True
+                use_column_width=True
             )
 
             st.success(
