@@ -9,7 +9,7 @@ import tensorflow as tf
 from PIL import Image
 import matplotlib
 
-st.write("Streamlit version:", st.__version__)
+
 # ============================================================
 # Streamlit cloud deployment directory
 # ============================================================
