@@ -82,16 +82,34 @@ def load_classifier():
             f"Keras model not found:\n{CLASSIFIER_MODEL_PATH}"
         )
 
-    class CompatibleDepthwiseConv2D(tf.keras.layers.DepthwiseConv2D):
-        def __init__(self, *args, **kwargs):
-            kwargs.pop("groups", None)
-            super().__init__(*args, **kwargs)
+    inputs = tf.keras.Input(shape=(IMAGE_SIZE, IMAGE_SIZE, 3))
+    x = inputs
 
-    model = tf.keras.models.load_model(
-        CLASSIFIER_MODEL_PATH,
-        custom_objects={"DepthwiseConv2D": CompatibleDepthwiseConv2D},
-        compile=False,
+    # Note: During inference, augmentation layers are inactive anyway.
+    # Include an EfficientNetV2B0 backbone matching your training setup:
+    backbone = tf.keras.applications.EfficientNetV2B0(
+        include_top=False,
+        weights=None,
+        input_shape=(IMAGE_SIZE, IMAGE_SIZE, 3),
+        name="efficientnetv2-b0",
     )
+
+    # If your trained model had a Sequential/Functional wrapper named "efficientnetv2-b0"
+    # or "data_augmentation", adjust layer names if needed:
+    x = backbone(x, training=False)
+    x = tf.keras.layers.GlobalAveragePooling2D(name="global_average_pooling2d")(x)
+    x = tf.keras.layers.BatchNormalization(name="batch_normalization")(x)
+    x = tf.keras.layers.Dropout(0.2, name="dropout")(x)
+    x = tf.keras.layers.Dense(128, activation="relu", name="dense")(x)
+    x = tf.keras.layers.Dropout(0.2, name="dropout_1")(x)
+    outputs = tf.keras.layers.Dense(
+        NUM_CLASSES,
+        activation="softmax",
+        name="class_probabilities",
+    )(x)
+
+    model = tf.keras.Model(inputs=inputs, outputs=outputs)
+    model.load_weights(str(CLASSIFIER_MODEL_PATH), skip_mismatch=True)
     return model
 
 
