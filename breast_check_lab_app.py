@@ -110,6 +110,13 @@ def load_classifier():
 
     model = tf.keras.Model(inputs=inputs, outputs=outputs)
     model.load_weights(str(CLASSIFIER_MODEL_PATH), skip_mismatch=True)
+
+    for layer in model.layers:
+        for w in layer.weights:
+            arr = w.numpy()
+            if not np.all(np.isfinite(arr)):
+                raise ValueError(f"Non-finite weight in layer '{layer.name}', weight '{w.name}'")
+                
     return model
 
 
