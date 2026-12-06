@@ -74,39 +74,42 @@ st.set_page_config(
 # ============================================================
 # MODEL LOADING
 # ============================================================
-@st.cache_resource(show_spinner="Loading trained breast classification model...")
-def load_classifier():
 
+@st.cache_resource
+def load_classifier():
+    """
+    Load the complete BUSI EfficientNetV2B0 model.
+    The checkpoint is a complete Keras model, not weights-only.
+    """
     if not CLASSIFIER_MODEL_PATH.exists():
         raise FileNotFoundError(
-            f"Model not found: {CLASSIFIER_MODEL_PATH}"
+            f"Classifier model not found: {CLASSIFIER_MODEL_PATH}"
         )
 
-    # First attempt: load the complete saved model
     try:
         model = tf.keras.models.load_model(
             str(CLASSIFIER_MODEL_PATH),
             compile=False
         )
 
-        st.success("Complete trained model loaded successfully.")
+        # Validate the loaded model's input and output dimensions.
+        if tuple(model.input_shape[1:]) != (224, 224, 3):
+            raise ValueError(
+                f"Unexpected model input shape: {model.input_shape}"
+            )
 
-        print("Model input shape:", model.input_shape)
-        print("Model output shape:", model.output_shape)
-        model.summary()
+        if model.output_shape[-1] != 3:
+            raise ValueError(
+                f"Expected 3 output classes, got {model.output_shape}"
+            )
 
         return model
 
-    except Exception as full_model_error:
-
-        print("Complete model loading failed:")
-        print(full_model_error)
-
+    except Exception as exc:
         raise RuntimeError(
-            "The H5 file could not be loaded as a complete model. "
-            "It may contain weights only. The original training "
-            "architecture is required to reconstruct it correctly."
-        )
+            "Unable to load the complete BUSI EfficientNetV2B0 model. "
+            f"Original error: {exc}"
+        ) from exc
 
 
 
@@ -590,51 +593,45 @@ def superimpose_gradcam(
 # CLASSIFICATION
 # ============================================================
 
+
 def classify_image(image, model):
-    input_tensor = preprocess_image(image)
+    image_array = preprocess_image(image)
 
-    # Check input image for invalid numerical values
-    if not np.all(np.isfinite(input_tensor)):
+    predictions = model.predict(
+        image_array,
+        verbose=0
+    )
+
+    probabilities = np.asarray(
+        predictions[0],
+        dtype=np.float64
+    )
+
+    if probabilities.shape != (3,):
         raise ValueError(
-            "Preprocessed image contains NaN or infinite values."
+            f"Expected 3 class probabilities, "
+            f"received shape {probabilities.shape}"
         )
 
-    # Run model prediction
-    preds = model.predict(input_tensor, verbose=0)
-
-    output = np.asarray(preds, dtype=np.float32).reshape(-1)
-
-    # Check model output
-    if output.size != NUM_CLASSES:
-        raise ValueError(
-            f"Expected {NUM_CLASSES} predictions, "
-            f"but received {output.size}."
-        )
-
-    if not np.all(np.isfinite(output)):
+    if not np.all(np.isfinite(probabilities)):
         raise ValueError(
             "The model returned NaN or infinite predictions. "
-            "Check the trained weights, model architecture "
-            "and image preprocessing."
+            "Check the model and input image."
         )
 
-    # The model already has a softmax output layer.
-    # Therefore, its predictions should be valid probabilities.
-    if np.any(output < 0) or np.any(output > 1):
+    if np.any(probabilities < 0) or np.any(probabilities > 1):
         raise ValueError(
-            f"Invalid probability values returned by model: {output}"
+            "Model output is outside the expected probability range."
         )
 
-    probability_sum = np.sum(output)
-
-    if not np.isclose(probability_sum, 1.0, atol=0.02):
+    if not np.isclose(probabilities.sum(), 1.0, atol=1e-3):
         raise ValueError(
-            f"Model probabilities do not sum to 1. "
-            f"Received sum = {probability_sum:.6f}. "
-            "Check the model architecture and loaded weights."
+            f"Invalid softmax probability distribution: "
+            f"sum={probabilities.sum():.6f}"
         )
 
-    return output
+    return probabilities
+
 
 
 
