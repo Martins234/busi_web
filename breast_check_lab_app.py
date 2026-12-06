@@ -708,7 +708,7 @@ def process_one_image(
             st.image(
                 overlay_image,
                 caption="Grad-CAM++ Overlay",
-                use_container_width=True
+                use_column_width=True
             )
 
         else:
