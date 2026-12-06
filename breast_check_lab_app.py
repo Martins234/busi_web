@@ -74,94 +74,42 @@ st.set_page_config(
 # ============================================================
 # MODEL LOADING
 # ============================================================
-
-
 @st.cache_resource(show_spinner="Loading EfficientNetV2B0 Keras model...")
 def load_classifier():
-
     if not os.path.isfile(CLASSIFIER_MODEL_PATH):
         raise FileNotFoundError(
-            f"Keras model not found: {CLASSIFIER_MODEL_PATH}"
+            f"Keras model not found:\n{CLASSIFIER_MODEL_PATH}"
         )
 
-    inputs = tf.keras.Input(
-        shape=(IMAGE_SIZE, IMAGE_SIZE, 3)
-    )
+    inputs = tf.keras.Input(shape=(IMAGE_SIZE, IMAGE_SIZE, 3))
+    x = inputs
 
+    # Note: During inference, augmentation layers are inactive anyway.
+    # Include an EfficientNetV2B0 backbone matching your training setup:
     backbone = tf.keras.applications.EfficientNetV2B0(
         include_top=False,
         weights=None,
         input_shape=(IMAGE_SIZE, IMAGE_SIZE, 3),
-        name="efficientnetv2-b0"
     )
 
-    x = backbone(inputs, training=False)
-
-    x = tf.keras.layers.GlobalAveragePooling2D(
-        name="global_average_pooling2d"
-    )(x)
-
-    x = tf.keras.layers.BatchNormalization(
-        name="batch_normalization"
-    )(x)
-
+    # If your trained model had a Sequential/Functional wrapper named "efficientnetv2-b0"
+    # or "data_augmentation", adjust layer names if needed:
+    x = backbone(x, training=False)
+    x = tf.keras.layers.GlobalAveragePooling2D(name="global_average_pooling2d")(x)
+    x = tf.keras.layers.BatchNormalization(name="batch_normalization")(x)
     x = tf.keras.layers.Dropout(0.2, name="dropout")(x)
-
-    x = tf.keras.layers.Dense(
-        128,
-        activation="relu",
-        name="dense"
-    )(x)
-
-    x = tf.keras.layers.Dropout(
-        0.2,
-        name="dropout_1"
-    )(x)
-
+    x = tf.keras.layers.Dense(128, activation="relu", name="dense")(x)
+    x = tf.keras.layers.Dropout(0.2, name="dropout_1")(x)
     outputs = tf.keras.layers.Dense(
         NUM_CLASSES,
         activation="softmax",
-        name="class_probabilities"
+        name="class_probabilities",
     )(x)
 
-    model = tf.keras.Model(
-        inputs=inputs,
-        outputs=outputs
-    )
-
-    # Load weights without silently skipping mismatched layers
+    model = tf.keras.Model(inputs=inputs, outputs=outputs)
     model.load_weights(str(CLASSIFIER_MODEL_PATH))
 
-    # Test model using a dummy image
-    test_input = np.zeros(
-        (1, IMAGE_SIZE, IMAGE_SIZE, 3),
-        dtype=np.float32
-    )
-
-    test_output = model.predict(
-        test_input,
-        verbose=0
-    )
-
-    if not np.all(np.isfinite(test_output)):
-        raise ValueError(
-            "Model validation failed: NaN or Inf detected."
-        )
-
-    if not np.allclose(
-        np.sum(test_output, axis=1),
-        1.0,
-        atol=0.02
-    ):
-        raise ValueError(
-            "Model validation failed: output is not a valid "
-            "probability distribution."
-        )
-
     return model
-
-
-
 # ============================================================
 # LOAD CLASS NAMES
 # ============================================================
