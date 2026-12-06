@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 import tensorflow as tf
 from PIL import Image
-import matplotlib.cm as cm
+import matplotlib
 
 
 # ============================================================
@@ -568,7 +568,7 @@ def superimpose_gradcam(
         Image.Resampling.BILINEAR
     )
 
-    colormap = cm.get_cmap("jet")
+    colormap = matplotlib.colormaps["jet"]
 
     coloured = colormap(
         np.asarray(heatmap_image) / 255.0
