@@ -1,41 +1,115 @@
-# Byte-compiled / optimized / DLL files
+
+# ============================================================
+# Python
+# ============================================================
+
 __pycache__/
 *.py[cod]
 *$py.class
+*.so
 
-# Virtual and Conda environments
-.venv/
+# ============================================================
+# Virtual environments
+# ============================================================
+
 venv/
 env/
+.venv/
 ENV/
-.conda/
 
-# Streamlit local secrets and config overrides
-.streamlit/secrets.toml
+# ============================================================
+# Python packaging
+# ============================================================
 
-# Environment variables
-.env
-.env.*
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+pip-wheel-metadata/
 
-# Jupyter Notebooks and checkpoints
+# ============================================================
+# Jupyter
+# ============================================================
+
 .ipynb_checkpoints/
-*.ipynb
 
-# Local outputs, logs, and temporary files
-*.csv
-*.txt
-!requirements.txt
-*.log
-tmp/
-temp/
+# ============================================================
+# Streamlit
+# ============================================================
 
-# IDEs and editors
+.streamlit/secrets.toml
+.streamlit/credentials.toml
+
+# ============================================================
+# IDE and editor files
+# ============================================================
+
 .vscode/
 .idea/
-*.swp
-*.swo
+*.sublime-workspace
+*.sublime-project
 
-# OS generated files
+# ============================================================
+# Operating system files
+# ============================================================
+
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ============================================================
+# Logs and temporary files
+# ============================================================
+
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+
+# ============================================================
+# TensorFlow / Keras temporary files
+# ============================================================
+
+checkpoint
+checkpoint.*
+*.ckpt
+*.index
+*.data-*
+
+# ============================================================
+# Testing and coverage
+# ============================================================
+
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# ============================================================
+# Local environment variables
+# ============================================================
+
+.env
+.env.*
+!.env.example
+
+# ============================================================
+# Local development outputs
+# ============================================================
+
+*.csv
+*.xlsx
+*.xls
+*.png
+*.jpg
+*.jpeg
+
+# ============================================================
+# IMPORTANT:
+# Do not ignore the deployed model or class_names.json.
+# They must be committed to the repository.
+# ============================================================
