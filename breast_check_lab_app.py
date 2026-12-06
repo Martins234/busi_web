@@ -109,7 +109,7 @@ def load_classifier():
     )(x)
 
     model = tf.keras.Model(inputs=inputs, outputs=outputs)
-    model.load_weights(str(CLASSIFIER_MODEL_PATH), skip_mismatch=True)
+    model.load_weights(str(CLASSIFIER_MODEL_PATH))
                
     return model
 
